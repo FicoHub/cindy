@@ -117,6 +117,8 @@ export interface AppShortcutDefinition {
   menuBacked?: boolean;
   /** 缺省 = 全平台可用。 */
   platforms?: ReadonlyArray<'darwin' | 'win32' | 'linux'>;
+  /** On Linux this shortcut requires a native X11 session. */
+  linuxX11Only?: boolean;
   /**
    * 平台默认组合, 支持多默认 (如 reload = mod+R 与 F5)。用户 override 时以
    * 单个 combo 整体替换整个默认列表。
@@ -197,19 +199,21 @@ export const APP_SHORTCUT_DEFINITIONS: ReadonlyArray<AppShortcutDefinition> = [
   // 全局框选截图: Cindy 不在前台也生效，可复制、保存、贴图或交给新任务。默认键避开系统截图
   // (macOS ⇧⌘3/4/5/6、Windows Win+Shift+S) 与常见 IM 截图键 (Windows: Ctrl+Alt+A、
   // Alt+A、Ctrl+Shift+A; macOS: 飞书 ⇧⌘A、微信 / QQ ⌃⌘A)。macOS 不用 ⇧⌘S: 它是几乎所有
-  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。暂不支持 Linux (Wayland 无可靠的
-  // 全局快捷键与静默截屏)。
+  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。Linux 仅在原生 X11 会话开放。
   {
     id: 'region-screenshot',
     scope: 'global',
     labelKey: 'settings.shortcuts.items.region-screenshot.label',
     descriptionKey: 'settings.shortcuts.items.region-screenshot.description',
     rebindable: true,
-    platforms: ['darwin', 'win32'],
-    getDefaultCombos: (platform) =>
-      platform === 'darwin'
+    platforms: ['darwin', 'win32', 'linux'],
+    linuxX11Only: true,
+    getDefaultCombos: (platform) => {
+      if (platform === 'linux') return [combo('KeyA', { ctrl: true, alt: true, shift: true })];
+      return platform === 'darwin'
         ? [combo('KeyA', { ctrl: true, shift: true })]
-        : [combo('KeyA', { alt: true, shift: true })],
+        : [combo('KeyA', { alt: true, shift: true })];
+    },
   },
   {
     id: 'cycle-permission-mode',
@@ -406,9 +410,14 @@ export function getAppShortcutDefinition(id: AppShortcutId): AppShortcutDefiniti
   return def;
 }
 
-export function isAppShortcutAvailableOnPlatform(id: AppShortcutId, platform: string): boolean {
+export function isAppShortcutAvailableOnPlatform(
+  id: AppShortcutId,
+  platform: string,
+  linuxX11 = false,
+): boolean {
   const def = DEFINITION_MAP.get(id);
   if (!def) return false;
+  if (platform === 'linux' && def.linuxX11Only && !linuxX11) return false;
   if (!def.platforms) return true;
   return (def.platforms as readonly string[]).includes(platform);
 }
@@ -471,7 +480,8 @@ export function normalizeAppShortcutOverrides(raw: unknown, platform: string): A
     if (!isAppShortcutId(key)) continue;
     const def = DEFINITION_MAP.get(key);
     if (!def || !def.rebindable) continue;
-    if (!isAppShortcutAvailableOnPlatform(key, platform)) continue;
+    // Keep X11 overrides when the same profile is opened on Wayland.
+    if (!isAppShortcutAvailableOnPlatform(key, platform, true)) continue;
     if (value === null) {
       result[key] = null;
       continue;
@@ -505,16 +515,17 @@ export function getEffectiveAppShortcuts(
   overrides: AppShortcutOverrides,
   platform: string,
   yieldToCombos: ReadonlyArray<AppShortcutCombo> = [],
+  linuxX11 = false,
 ): Map<AppShortcutId, AppShortcutCombo[]> {
   const overrideEntries: Array<{ scope: AppShortcutScope; combo: AppShortcutCombo }> = [];
   for (const def of APP_SHORTCUT_DEFINITIONS) {
-    if (!isAppShortcutAvailableOnPlatform(def.id, platform)) continue;
+    if (!isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11)) continue;
     const override = overrides[def.id];
     if (override) overrideEntries.push({ scope: def.scope, combo: override });
   }
   const result = new Map<AppShortcutId, AppShortcutCombo[]>();
   for (const def of APP_SHORTCUT_DEFINITIONS) {
-    if (!isAppShortcutAvailableOnPlatform(def.id, platform)) continue;
+    if (!isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11)) continue;
     const override = overrides[def.id];
     if (override === null) {
       result.set(def.id, []);
@@ -838,10 +849,11 @@ export function findAppShortcutConflict(
   comboValue: AppShortcutCombo,
   overrides: AppShortcutOverrides,
   platform: string,
+  linuxX11 = false,
 ): AppShortcutId | null {
   const selfDef = DEFINITION_MAP.get(id);
   if (!selfDef) return null;
-  const effective = getEffectiveAppShortcuts(overrides, platform);
+  const effective = getEffectiveAppShortcuts(overrides, platform, [], linuxX11);
   for (const def of APP_SHORTCUT_DEFINITIONS) {
     if (def.id === id) continue;
     if (!appShortcutScopesOverlap(selfDef.scope, def.scope)) continue;

@@ -27,7 +27,7 @@ import { Tip } from '@/components/ui/tooltip';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Package, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Package, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { SettingsCard, SettingsPageHeader, SettingsRow, SettingsSection } from '@/components/ui/settings-rows';
@@ -50,6 +50,7 @@ import { isSystemReservedShortcut } from '../../../shared/keyboardReserved';
 import {
   getAppShortcutCombos,
   getAppShortcutGlobalFailures,
+  getAppShortcutLinuxX11,
   getAppShortcutOverrides,
   getAppShortcutPlatform,
   subscribeAppShortcuts,
@@ -117,6 +118,7 @@ interface RecordingError {
 export function KeyboardShortcutsSection({ scrollRef }: { scrollRef?: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   const platform = getAppShortcutPlatform();
+  const linuxX11 = getAppShortcutLinuxX11();
   // overrides 快照订阅: 改绑 / reset 后 main 广播 → appShortcutStore 通知 →
   // 这里重渲染。快照序列化做 useSyncExternalStore 的相等性判定; 全局快捷键
   // 注册失败列表同属一次广播, 一并纳入快照。
@@ -234,7 +236,7 @@ export function KeyboardShortcutsSection({ scrollRef }: { scrollRef?: RefObject<
   );
 
   const visibleDefs = APP_SHORTCUT_DEFINITIONS.filter(
-    (def) => !def.hiddenInSettings && isAppShortcutAvailableOnPlatform(def.id, platform),
+    (def) => !def.hiddenInSettings && isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11),
   );
 
   const hasAnyOverride = Object.keys(overrides).length > 0;
@@ -270,7 +272,7 @@ export function KeyboardShortcutsSection({ scrollRef }: { scrollRef?: RefObject<
         return t('settings.shortcuts.errors.globalUnusable');
       }
       // 跨 id 冲突: 与 main store 写入兜底共用 shared 的 findAppShortcutConflict。
-      const conflictId = findAppShortcutConflict(id, combo, getAppShortcutOverrides(), platform);
+      const conflictId = findAppShortcutConflict(id, combo, getAppShortcutOverrides(), platform, linuxX11);
       if (conflictId) {
         return t('settings.shortcuts.errors.conflict', {
           name: itemLabel(getAppShortcutDefinition(conflictId)),
@@ -291,7 +293,7 @@ export function KeyboardShortcutsSection({ scrollRef }: { scrollRef?: RefObject<
       }
       return null;
     },
-    [itemLabel, platform, t],
+    [itemLabel, linuxX11, platform, t],
   );
 
   // 录制态: window capture 全量吞键, 合法组合 → 校验 → 写 override。
