@@ -199,7 +199,9 @@ export const APP_SHORTCUT_DEFINITIONS: ReadonlyArray<AppShortcutDefinition> = [
   // 全局框选截图: Cindy 不在前台也生效，可复制、保存、贴图或交给新任务。默认键避开系统截图
   // (macOS ⇧⌘3/4/5/6、Windows Win+Shift+S) 与常见 IM 截图键 (Windows: Ctrl+Alt+A、
   // Alt+A、Ctrl+Shift+A; macOS: 飞书 ⇧⌘A、微信 / QQ ⌃⌘A)。macOS 不用 ⇧⌘S: 它是几乎所有
-  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。Linux 仅在原生 X11 会话开放。
+  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。Linux 仅在原生 X11 会话开放, 默认键与
+  // Windows 相同: GNOME / 常见 IM 的 Linux 版不占用; Ctrl+Shift+A 被 Chrome 标签搜索、Firefox
+  // 附加组件、GNOME 终端全选、JetBrains Find Action、VS Code 块注释占用, 不宜全局注册。
   {
     id: 'region-screenshot',
     scope: 'global',
@@ -208,12 +210,10 @@ export const APP_SHORTCUT_DEFINITIONS: ReadonlyArray<AppShortcutDefinition> = [
     rebindable: true,
     platforms: ['darwin', 'win32', 'linux'],
     linuxX11Only: true,
-    getDefaultCombos: (platform) => {
-      if (platform === 'linux') return [combo('KeyA', { ctrl: true, alt: true, shift: true })];
-      return platform === 'darwin'
+    getDefaultCombos: (platform) =>
+      platform === 'darwin'
         ? [combo('KeyA', { ctrl: true, shift: true })]
-        : [combo('KeyA', { alt: true, shift: true })];
-    },
+        : [combo('KeyA', { alt: true, shift: true })],
   },
   {
     id: 'cycle-permission-mode',
