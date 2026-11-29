@@ -528,11 +528,11 @@ export function getEffectiveAppShortcuts(
   yieldToCombos: ReadonlyArray<AppShortcutCombo> = [],
   linuxX11 = false,
 ): Map<AppShortcutId, AppShortcutCombo[]> {
-  const overrideEntries: Array<{ scope: AppShortcutScope; combo: AppShortcutCombo }> = [];
+  const overrideEntries: Array<{ id: AppShortcutId; scope: AppShortcutScope; combo: AppShortcutCombo }> = [];
   for (const def of APP_SHORTCUT_DEFINITIONS) {
     if (!isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11)) continue;
     const override = overrides[def.id];
-    if (override) overrideEntries.push({ scope: def.scope, combo: override });
+    if (override) overrideEntries.push({ id: def.id, scope: def.scope, combo: override });
   }
   const result = new Map<AppShortcutId, AppShortcutCombo[]>();
   for (const def of APP_SHORTCUT_DEFINITIONS) {
@@ -543,7 +543,19 @@ export function getEffectiveAppShortcuts(
       continue;
     }
     if (override) {
-      result.set(def.id, [override]);
+      // A linuxX11Only key saved on X11 is invisible to writes made on Wayland
+      // by older builds. If another id now holds the same keys, that binding is
+      // the newer choice: never let one key press trigger both.
+      const shadowed =
+        def.linuxX11Only === true &&
+        platform === 'linux' &&
+        overrideEntries.some(
+          (o) =>
+            o.id !== def.id &&
+            appShortcutScopesOverlap(def.scope, o.scope) &&
+            appShortcutCombosEqual(o.combo, override),
+        );
+      result.set(def.id, shadowed ? [] : [override]);
       continue;
     }
     let combos = def.getDefaultCombos(platform);
@@ -876,6 +888,17 @@ export function findAppShortcutConflict(
     if (def.yieldsToUserBindings && overrides[def.id] === undefined) continue;
     const combos = effective.get(def.id);
     if (combos?.some((c) => appShortcutCombosEqual(c, comboValue))) return def.id;
+    // A custom key kept for a session type that is not active now (an X11-only
+    // shortcut while on Wayland) still owns its keys: it becomes active again
+    // when the user returns to X11. Its default does not, so it may yield.
+    const retained = overrides[def.id];
+    if (
+      retained &&
+      !isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11) &&
+      isAppShortcutAvailableOnPlatform(def.id, platform, true) &&
+      appShortcutCombosEqual(retained, comboValue)
+    )
+      return def.id;
   }
   return null;
 }
