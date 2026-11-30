@@ -101,6 +101,7 @@ import {
   gnomeMonitors,
   isGnomeWaylandSession,
   readGnomeDesktopSupport,
+  waitForGnomeDisplay,
 } from './gnomeDesktop';
 import { LinuxDesktopMute, supportsLinuxMute } from './linuxMute';
 import { PrivacyScreen } from './privacyScreen';
@@ -1179,7 +1180,11 @@ export const remoteDesktop: RemoteDesktopController = new RemoteDesktopControlle
         process.platform === 'darwin' ||
         (process.platform === 'win32' && windowsAvailable) ||
         Boolean(enabled && (nativeWayland() || gnomeWayland())),
-      displayModes: process.platform === 'darwin' || Boolean(linuxDisplays?.length) || x11Modes,
+      displayModes:
+        process.platform === 'darwin' ||
+        Boolean(linuxDisplays?.length) ||
+        x11Modes ||
+        Boolean(gnomeDisplays?.length),
       enabled,
       canControl:
         process.platform === 'darwin' ||
@@ -1352,6 +1357,7 @@ export const remoteDesktop: RemoteDesktopController = new RemoteDesktopControlle
   resolution: async (displayId, modeId, beforeChange, expected) => {
     await setDesktopDisplayMode(displayId, modeId, beforeChange);
     if (nativeWayland()) await waitForLinuxDisplay(displayId, expected, beforeChange);
+    else if (gnomeWayland()) await waitForGnomeDisplay(displayId, expected, beforeChange);
     else if (expected)
       await waitForDisplayRestore(displayId, expected, beforeChange, (displays) =>
         // Restoration may retire an unplugged monitor; selection must not
@@ -1362,6 +1368,7 @@ export const remoteDesktop: RemoteDesktopController = new RemoteDesktopControlle
   restoreResolution: async (displayId, modeId, beforeChange, expected) => {
     await setDesktopDisplayMode(displayId, modeId, beforeChange, true);
     if (nativeWayland()) await waitForLinuxDisplay(displayId, expected, beforeChange);
+    else if (gnomeWayland()) await waitForGnomeDisplay(displayId, expected, beforeChange);
     else await waitForDisplayRestore(displayId, expected, beforeChange);
   },
   createViewerDisplay,

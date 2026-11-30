@@ -292,6 +292,7 @@ vi.mock('../gnomeDesktop', () => ({
     height: m.height,
   }),
   gnomeMonitor: vi.fn(),
+  waitForGnomeDisplay: vi.fn(),
 }));
 vi.mock('../../device-link/settings-store.desktop', () => ({
   readDeviceLinkSettings: () => ({}),
@@ -1610,4 +1611,32 @@ it('returns structured disabled capabilities for relay probes while keeping non-
   expect(writeSpy).toHaveBeenCalledWith('remoteDesktopEnabled', false);
   expect(notifyRemoteDesktopEnabled).toHaveBeenNthCalledWith(1, true);
   expect(notifyRemoteDesktopEnabled).toHaveBeenNthCalledWith(2, false);
+});
+
+// Production entry: remoteDesktop capabilities().displayModes & resolution settle on GNOME Wayland.
+// Basis: GNOME Wayland hosts enumerate Mutter monitors and switch modes via org.gnome.Mutter.DisplayConfig;
+// generic portal-only Wayland desktops have no connector layout and must keep displayModes: false.
+// Gap: capabilities().displayModes previously checked only darwin and Hyprland linuxDisplays.
+// Minimal failing input: Linux GNOME Wayland with gnomeReady=true calling capabilities().
+// Tier: unit.
+it.each([
+  { mode: 'gnome-wayland', gnome: true, expected: true },
+  { mode: 'portal-wayland', gnome: false, expected: false },
+])('advertises displayModes on Linux $mode: $expected', async ({ gnome, expected }) => {
+  const platform = process.platform;
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  try {
+    h.wayland = true;
+    h.hyprland = false;
+    h.gnomeSession = gnome;
+    h.gnomeReady = gnome;
+    const settings = await import('../../device-link/settings-store.desktop');
+    vi.spyOn(settings, 'readDeviceLinkSettings').mockReturnValue({
+      remoteDesktopEnabled: true,
+      remoteControlEnabled: true,
+    } as ReturnType<typeof settings.readDeviceLinkSettings>);
+    expect((await h.deps.capabilities()).displayModes).toBe(expected);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform });
+  }
 });
