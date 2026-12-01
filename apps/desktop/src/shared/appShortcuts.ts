@@ -117,6 +117,8 @@ export interface AppShortcutDefinition {
   menuBacked?: boolean;
   /** 缺省 = 全平台可用。 */
   platforms?: ReadonlyArray<'darwin' | 'win32' | 'linux'>;
+  /** On Linux this shortcut requires a native X11 session. */
+  linuxX11Only?: boolean;
   /**
    * 平台默认组合, 支持多默认 (如 reload = mod+R 与 F5)。用户 override 时以
    * 单个 combo 整体替换整个默认列表。
@@ -197,15 +199,17 @@ export const APP_SHORTCUT_DEFINITIONS: ReadonlyArray<AppShortcutDefinition> = [
   // 全局框选截图: Cindy 不在前台也生效，可复制、保存、贴图或交给新任务。默认键避开系统截图
   // (macOS ⇧⌘3/4/5/6、Windows Win+Shift+S) 与常见 IM 截图键 (Windows: Ctrl+Alt+A、
   // Alt+A、Ctrl+Shift+A; macOS: 飞书 ⇧⌘A、微信 / QQ ⌃⌘A)。macOS 不用 ⇧⌘S: 它是几乎所有
-  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。暂不支持 Linux (Wayland 无可靠的
-  // 全局快捷键与静默截屏)。
+  // 应用的「存储为」, 全局注册会把它从每个应用里拿走。Linux 仅在原生 X11 会话开放, 默认键与
+  // Windows 相同: GNOME / 常见 IM 的 Linux 版不占用; Ctrl+Shift+A 被 Chrome 标签搜索、Firefox
+  // 附加组件、GNOME 终端全选、JetBrains Find Action、VS Code 块注释占用, 不宜全局注册。
   {
     id: 'region-screenshot',
     scope: 'global',
     labelKey: 'settings.shortcuts.items.region-screenshot.label',
     descriptionKey: 'settings.shortcuts.items.region-screenshot.description',
     rebindable: true,
-    platforms: ['darwin', 'win32'],
+    platforms: ['darwin', 'win32', 'linux'],
+    linuxX11Only: true,
     getDefaultCombos: (platform) =>
       platform === 'darwin'
         ? [combo('KeyA', { ctrl: true, shift: true })]
@@ -406,9 +410,14 @@ export function getAppShortcutDefinition(id: AppShortcutId): AppShortcutDefiniti
   return def;
 }
 
-export function isAppShortcutAvailableOnPlatform(id: AppShortcutId, platform: string): boolean {
+export function isAppShortcutAvailableOnPlatform(
+  id: AppShortcutId,
+  platform: string,
+  linuxX11 = false,
+): boolean {
   const def = DEFINITION_MAP.get(id);
   if (!def) return false;
+  if (platform === 'linux' && def.linuxX11Only && !linuxX11) return false;
   if (!def.platforms) return true;
   return (def.platforms as readonly string[]).includes(platform);
 }
@@ -471,7 +480,8 @@ export function normalizeAppShortcutOverrides(raw: unknown, platform: string): A
     if (!isAppShortcutId(key)) continue;
     const def = DEFINITION_MAP.get(key);
     if (!def || !def.rebindable) continue;
-    if (!isAppShortcutAvailableOnPlatform(key, platform)) continue;
+    // Keep X11 overrides when the same profile is opened on Wayland.
+    if (!isAppShortcutAvailableOnPlatform(key, platform, true)) continue;
     if (value === null) {
       result[key] = null;
       continue;
@@ -501,31 +511,55 @@ export function normalizeAppShortcutOverrides(raw: unknown, platform: string): A
  *    快捷键) —— 由知道该体系的消费端传入; 无此类消费的调用点 (如 main 的
  *    菜单 accelerator, 这些隐藏槽位本就不进菜单) 不传即可, 行为不变。
  */
+/**
+ * Defaults that give way to bindings users already made. Besides the hidden
+ * batch slots (yieldsToUserBindings), a linuxX11Only default is new on Linux:
+ * users could legally bind the same keys there before it existed (or while on
+ * Wayland), and a new default must not take a global key away from them. New
+ * writes still treat it as occupied, so findAppShortcutConflict stays strict.
+ */
+function defaultYieldsToUserBindings(def: AppShortcutDefinition, platform: string): boolean {
+  return def.yieldsToUserBindings === true || (def.linuxX11Only === true && platform === 'linux');
+}
+
 export function getEffectiveAppShortcuts(
   overrides: AppShortcutOverrides,
   platform: string,
   yieldToCombos: ReadonlyArray<AppShortcutCombo> = [],
+  linuxX11 = false,
 ): Map<AppShortcutId, AppShortcutCombo[]> {
-  const overrideEntries: Array<{ scope: AppShortcutScope; combo: AppShortcutCombo }> = [];
+  const overrideEntries: Array<{ id: AppShortcutId; scope: AppShortcutScope; combo: AppShortcutCombo }> = [];
   for (const def of APP_SHORTCUT_DEFINITIONS) {
-    if (!isAppShortcutAvailableOnPlatform(def.id, platform)) continue;
+    if (!isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11)) continue;
     const override = overrides[def.id];
-    if (override) overrideEntries.push({ scope: def.scope, combo: override });
+    if (override) overrideEntries.push({ id: def.id, scope: def.scope, combo: override });
   }
   const result = new Map<AppShortcutId, AppShortcutCombo[]>();
   for (const def of APP_SHORTCUT_DEFINITIONS) {
-    if (!isAppShortcutAvailableOnPlatform(def.id, platform)) continue;
+    if (!isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11)) continue;
     const override = overrides[def.id];
     if (override === null) {
       result.set(def.id, []);
       continue;
     }
     if (override) {
-      result.set(def.id, [override]);
+      // A linuxX11Only key saved on X11 is invisible to writes made on Wayland
+      // by older builds. If another id now holds the same keys, that binding is
+      // the newer choice: never let one key press trigger both.
+      const shadowed =
+        def.linuxX11Only === true &&
+        platform === 'linux' &&
+        overrideEntries.some(
+          (o) =>
+            o.id !== def.id &&
+            appShortcutScopesOverlap(def.scope, o.scope) &&
+            appShortcutCombosEqual(o.combo, override),
+        );
+      result.set(def.id, shadowed ? [] : [override]);
       continue;
     }
     let combos = def.getDefaultCombos(platform);
-    if (def.yieldsToUserBindings) {
+    if (defaultYieldsToUserBindings(def, platform)) {
       combos = combos.filter(
         (c) =>
           !overrideEntries.some(
@@ -838,10 +872,11 @@ export function findAppShortcutConflict(
   comboValue: AppShortcutCombo,
   overrides: AppShortcutOverrides,
   platform: string,
+  linuxX11 = false,
 ): AppShortcutId | null {
   const selfDef = DEFINITION_MAP.get(id);
   if (!selfDef) return null;
-  const effective = getEffectiveAppShortcuts(overrides, platform);
+  const effective = getEffectiveAppShortcuts(overrides, platform, [], linuxX11);
   for (const def of APP_SHORTCUT_DEFINITIONS) {
     if (def.id === id) continue;
     if (!appShortcutScopesOverlap(selfDef.scope, def.scope)) continue;
@@ -853,6 +888,17 @@ export function findAppShortcutConflict(
     if (def.yieldsToUserBindings && overrides[def.id] === undefined) continue;
     const combos = effective.get(def.id);
     if (combos?.some((c) => appShortcutCombosEqual(c, comboValue))) return def.id;
+    // A custom key kept for a session type that is not active now (an X11-only
+    // shortcut while on Wayland) still owns its keys: it becomes active again
+    // when the user returns to X11. Its default does not, so it may yield.
+    const retained = overrides[def.id];
+    if (
+      retained &&
+      !isAppShortcutAvailableOnPlatform(def.id, platform, linuxX11) &&
+      isAppShortcutAvailableOnPlatform(def.id, platform, true) &&
+      appShortcutCombosEqual(retained, comboValue)
+    )
+      return def.id;
   }
   return null;
 }
