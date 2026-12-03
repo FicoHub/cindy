@@ -40,12 +40,14 @@ import {
   deviceLinkBrowseAdapter,
   type RemoteBrowseAdapter,
   type BrowseEntry,
+  type BrowseListResult,
 } from './remoteBrowseAdapters';
 import {
   sshExistingProjects,
   loadDeviceLinkExistingProjects,
   type ExistingRemoteProject,
 } from './remoteExistingProjects';
+import { isTeammateProjectPath } from '@cindy/maker-shared/teammate-project';
 
 /** 用户最终确认添加的远程项目,带来源 kind —— 调用方据此决定立即建会话(SSH)还是进草稿(device-link)。 */
 export type RemoteProjectTarget =
@@ -67,6 +69,7 @@ interface Props {
    */
   initialDeviceId?: string | null;
   fixedDeviceId?: string;
+  existingOnly?: boolean;
   title?: string;
   confirmText?: string;
   errorText?: string;
@@ -85,6 +88,7 @@ export function AddRemoteProjectDialog({
   onOpenChange,
   initialDeviceId,
   fixedDeviceId,
+  existingOnly = false,
   title,
   confirmText,
   errorText,
@@ -148,6 +152,7 @@ export function AddRemoteProjectDialog({
   const [path, setPath] = useState<string>('');
   const [parent, setParent] = useState<string | null>(null);
   const [entries, setEntries] = useState<BrowseEntry[]>([]);
+  const [drives, setDrives] = useState<NonNullable<BrowseListResult['drives']>>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [busy, setBusy] = useState(false);
   // refreshList 请求序号 —— 快速切目标 / 双击进目录时旧请求晚到不得覆盖当前状态。
@@ -158,8 +163,18 @@ export function AddRemoteProjectDialog({
     if (!selectedTarget) return null;
     return selectedTarget.kind === 'ssh'
       ? sshBrowseAdapter(selectedTarget.hostId)
-      : deviceLinkBrowseAdapter(selectedTarget.deviceId);
-  }, [selectedTarget?.key]);
+      : deviceLinkBrowseAdapter(selectedTarget.deviceId, existingOnly);
+  }, [selectedTarget?.key, existingOnly]);
+  const currentBrowseRef = useRef({ open, adapter });
+  currentBrowseRef.current = { open, adapter };
+  useEffect(() => {
+    currentBrowseRef.current = { open, adapter };
+    requestSeqRef.current += 1;
+    return () => {
+      currentBrowseRef.current = { open: false, adapter: null };
+      requestSeqRef.current += 1;
+    };
+  }, [open, adapter]);
 
   // SSH 已有项目:本地会话里该 host 的 project 会话去重(同步,随 sessions 实时重算);
   // device-link 已有项目走隧道异步拉(deviceExisting)。existing 列表取二者之一。
@@ -167,7 +182,11 @@ export function AddRemoteProjectDialog({
     if (!selectedTarget || selectedTarget.kind !== 'ssh') return null;
     return sshExistingProjects(sessions, selectedTarget.hostId);
   }, [selectedTarget, sessions]);
-  const existingProjects = sshExisting ?? deviceExisting;
+  // A teammate's project on that computer is reached from the teammate, not added as a project.
+  const existingProjects = useMemo(
+    () => (sshExisting ?? deviceExisting).filter((project) => !isTeammateProjectPath(project.path)),
+    [sshExisting, deviceExisting],
+  );
 
   // 打开时拉 SSH ready hosts;重置选中(配置可能在设置里改过,不保留上次状态)。
   useEffect(() => {
@@ -216,14 +235,25 @@ export function AddRemoteProjectDialog({
   const refreshList = useCallback(
     async (browseApi: RemoteBrowseAdapter, targetPath: string) => {
       const mySeq = ++requestSeqRef.current;
+      const isCurrent = () => mySeq === requestSeqRef.current && currentBrowseRef.current.open
+        && currentBrowseRef.current.adapter === browseApi;
       setLoadingList(true);
       try {
-        const res = await browseApi.listDir(targetPath);
-        if (mySeq !== requestSeqRef.current) return;
+        let res = await browseApi.listDir(targetPath);
+        if (!isCurrent()) return;
         setParent(res.parent);
         setEntries(res.entries);
+        setDrives(res.drives ?? []);
+        if (res.resolvedPath) setPath(current => current === targetPath ? res.resolvedPath : current);
+        setLoadingList(false);
+        for (let attempt = 0; res.drivesPending && attempt < 3; attempt += 1) {
+          try { res = await browseApi.listDir(res.resolvedPath); }
+          catch { return; }
+          if (!isCurrent()) return;
+          setDrives(res.drives ?? []);
+        }
       } catch (err) {
-        if (mySeq !== requestSeqRef.current) return;
+        if (!isCurrent()) return;
         toast.error(t(mapIpcErrorToI18nKey(err, { fallback: 'newChat.addRemoteProject.toast.listFailed' })));
         setEntries([]);
       } finally {
@@ -239,6 +269,7 @@ export function AddRemoteProjectDialog({
     setMode('existing');
     setPath('');
     setEntries([]);
+    setDrives([]);
     setParent(null);
   }, [open, selectedTarget?.key]);
 
@@ -307,14 +338,22 @@ export function AddRemoteProjectDialog({
       return;
     }
     setBusy(true);
+    const generation = requestSeqRef.current;
+    const isCurrent = () => generation === requestSeqRef.current && currentBrowseRef.current.open
+      && currentBrowseRef.current.adapter === adapter;
     try {
       const stat = await adapter.statPath(dir);
+      if (!isCurrent()) return;
       let finalPath = stat.resolvedPath;
       if (stat.kind === 'file') {
         toast.error(t('newChat.addRemoteProject.toast.pathIsFile', { path: finalPath }));
         return;
       }
       if (stat.kind === 'missing') {
+        if (existingOnly) {
+          toast.error(t('newChat.addRemoteProject.toast.addFailed'));
+          return;
+        }
         const ok = await confirm({
           title: t('newChat.addRemoteProject.confirmCreate.title'),
           description: t('newChat.addRemoteProject.confirmCreate.description', {
@@ -324,8 +363,9 @@ export function AddRemoteProjectDialog({
           confirmText: t('newChat.addRemoteProject.confirmCreate.ok'),
           cancelText: t('newChat.addRemoteProject.confirmCreate.cancel'),
         });
-        if (!ok) return;
+        if (!ok || !isCurrent()) return;
         const mk = await adapter.mkdirP(dir);
+        if (!isCurrent()) return;
         finalPath = mk.resolvedPath;
       }
       if (selectedTarget.kind === 'ssh') {
@@ -338,8 +378,9 @@ export function AddRemoteProjectDialog({
           path: finalPath,
         });
       }
-      onOpenChange(false);
+      if (isCurrent()) onOpenChange(false);
     } catch (err) {
+      if (!isCurrent()) return;
       toast.error(errorText ?? t(
         err instanceof SshModelSelectionError
           ? sshModelSelectionErrorKeys[err.reason]
@@ -348,7 +389,7 @@ export function AddRemoteProjectDialog({
     } finally {
       setBusy(false);
     }
-  }, [selectedTarget, adapter, path, confirm, onProjectAdded, onOpenChange, t, errorText]);
+  }, [selectedTarget, adapter, path, confirm, onProjectAdded, onOpenChange, t, errorText, existingOnly]);
 
   const noTargets = targets.length === 0;
   // Pi 过滤掉 SSH 后无任何可用目标时,通用空态提示「加个 SSH 主机」是误导(Pi 用不了 SSH)。
@@ -360,11 +401,11 @@ export function AddRemoteProjectDialog({
     <Dialog.Root open={open} onOpenChange={busy ? undefined : onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay
-          className="modal-scrim fixed inset-0 z-50"
+          className="modal-scrim fixed inset-0 z-modal"
         />
         <Dialog.Content
           onPointerDownOutside={(event) => event.preventDefault()}
-          className="modal-panel fixed left-1/2 top-1/2 z-50 flex w-[560px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 flex-col"
+          className="modal-panel fixed left-1/2 top-1/2 z-modal flex w-[560px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 flex-col"
           style={{
             // Keep the centered shell still across mode changes and async list loading.
             height: noTargets ? undefined : 660,
@@ -398,7 +439,7 @@ export function AddRemoteProjectDialog({
                   type="button"
                   disabled={busy}
                   aria-label={t('newChat.addRemoteProject.cancel')}
-                  className="flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-[var(--surface-chip)] disabled:opacity-40"
+                  className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-chip)] disabled:opacity-40"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <X size={16} />
@@ -615,6 +656,13 @@ export function AddRemoteProjectDialog({
                       </div>
                     </label>
 
+                    {drives.length > 1 ? <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label={t('newChat.addRemoteProject.path')}>
+                      {drives.map(drive => <Button key={drive.path} variant="secondary" size="sm"
+                        type="button" disabled={busy || loadingList} aria-pressed={drive.current}
+                        onClick={() => { setPath(drive.path); if (adapter) void refreshList(adapter, drive.path); }}>
+                        {drive.name}
+                      </Button>)}
+                    </div> : null}
                     {/* Entries list */}
                     <div
                       className="min-h-0 flex-1 overflow-y-auto rounded-lg border"

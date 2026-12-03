@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PiByomRouteAbsentError } from '@cindy/maker-core';
 import { createIpcError } from '../../../shared/ipc-errors';
 import {
+  classifyColdPiRehydrationOutcome,
   createColdPiRehydrationForWindowVerification,
   type ColdPiRehydrationDeps,
 } from '../coldPiRehydration';
 import {
   ColdPiRehydrationError,
+  describeMissingColdPiConnection,
   reportColdPiRehydrationFailure,
 } from '../coldPiRehydrationFailure';
 
@@ -74,6 +77,25 @@ async function failure(run: Promise<unknown>): Promise<ColdPiRehydrationError> {
 }
 
 describe('cold Pi rehydration for window verification (#5508)', () => {
+  it('distinguishes a missing saved BYOM connection from an unverifiable cold runtime (#12632)', async () => {
+    const providerId = 'old-connection';
+    const { rehydrate } = harness({ bootstrapSession: async () => {
+      throw new PiByomRouteAbsentError(providerId, 'native route absent');
+    } });
+    const input = {
+      error: await failure(rehydrate('s-1')), currentProviderId: providerId,
+      providers: [], providerExists: async () => false, applyingOnSend: true,
+    };
+    await expect(describeMissingColdPiConnection(input)).resolves.toEqual({
+      category: 'current-provider-missing',
+      detail: "the previous model connection 'old-connection' is missing on this computer; the message was not sent",
+    });
+    await expect(describeMissingColdPiConnection({ ...input, providerExists: async () => true })).resolves.toBeNull();
+    await expect(describeMissingColdPiConnection({ ...input, providerExists: async () => { throw new Error('busy'); } })).resolves.toBeNull();
+    await expect(describeMissingColdPiConnection({ ...input, providers: [{ id: providerId }] })).resolves.toBeNull();
+    await expect(describeMissingColdPiConnection({ ...input, error: new Error('timeout') })).resolves.toBeNull();
+  });
+
   it('does nothing when the runtime is already live', async () => {
     const { deps, rehydrate } = harness({ hasLiveSession: vi.fn(() => true) });
     await expect(rehydrate('s-1')).resolves.toBeUndefined();
@@ -184,5 +206,28 @@ describe('cold Pi rehydration for window verification (#5508)', () => {
     expect(fields.category).toBe('working-dir-probe-failed');
     expect(fields.reason).toContain(LOCAL_PATH);
     expect(fields.detail).toBe('Error EACCES');
+  });
+});
+
+describe('classifyColdPiRehydrationOutcome', () => {
+  it('降级继续：恢复失败且没有活会话（存量路由死掉，切模不能被拒绝）', () => {
+    expect(
+      classifyColdPiRehydrationOutcome({ rehydrationFailed: true, liveAfterBootstrap: false }),
+    ).toBe('degraded');
+  });
+
+  it('保留 fail-closed：bootstrap 声称成功却没有活会话，且没有降级过', () => {
+    expect(
+      classifyColdPiRehydrationOutcome({ rehydrationFailed: false, liveAfterBootstrap: false }),
+    ).toBe('fail-closed');
+  });
+
+  it('有活会话就核实：恢复成功（或竞态中别处已拉起）时拿 live 读数刷新窗口', () => {
+    expect(
+      classifyColdPiRehydrationOutcome({ rehydrationFailed: false, liveAfterBootstrap: true }),
+    ).toBe('verified');
+    expect(
+      classifyColdPiRehydrationOutcome({ rehydrationFailed: true, liveAfterBootstrap: true }),
+    ).toBe('verified');
   });
 });

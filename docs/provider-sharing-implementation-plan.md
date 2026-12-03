@@ -49,7 +49,7 @@
   分享者电脑、受邀者电脑与手机各过一遍(`@cindy/device-link` 的 `scrubSharedProvider` / `scrubProviderShareLabel`)；
   自动命名截断后的半个登录名、大小写不同的写法与邮箱用户名也去掉，目录里地址带的用户名密码与查询参数一并去掉，
   本机的数据归属(`dataOwnerId` / `ownerGeneration`)不下发。
-- **只经分享的供应商(复审补)**：受邀者的请求不走视觉桥(视觉后端是 B 的其它供应商；Pi 的 vision 工具还会直接读本机
+- **只经分享的供应商(复审补，视觉桥已退役)**：以下是旧版隔离设计记录；新版本整体移除视觉桥，原生图片与分享授权保持原路径。旧版受邀者的请求不走视觉桥(视觉后端是 B 的其它供应商；Pi 的 vision 工具还会直接读本机
   文件)，Claude Code 的工具循环复核也不对受邀者开(复核用 B 的辅助模型)，疑似循环按缺省中断。Pi 受邀者的 env 只留
   分享的供应商引用到的变量(api key 与请求头)。同一任务重新打开时，迟到的旧实例不再登记出站边界。
 - **受邀者选模型(真机反馈补)**：模型列表与发送前检查还要读分享者电脑的 Agent 能力、可用 Agent 与 Agent 就绪；
@@ -137,7 +137,10 @@ P0 拆成两部分。受邀者身份由 `RemoteAgentHostDeps.controllerTrust` �
 | C0-11 | 插件清单与通讯录说明 | Claude 托管会话目前仍把本机的插件清单（ghost roster）和通讯录说明拼进 system prompt。受邀者会话应去掉；这属于 system prompt 拼接改动，按 `maker-core-and-agent-behavior.md` §4 需先经维护者确认 |
 | C0-12 | 真实验证 | 用真实 Claude Code 验证：受邀者项目里的 hooks、`env`、`apiKeyHelper`、`!` 命令、`@` 外部引用、家目录 CLAUDE.md 都不生效（Windows 上 `claudeMdExcludes` 的路径写法需实测） |
 
-WebFetch、WebSearch 等联网工具不单独处理，与同账号远程供应商的现行逻辑一致（2026-10-07 裁决）。
+受邀者会话的 Agent 自带工具按白名单开放，WebFetch 对受邀者关闭、WebSearch 保留（2026-10-10 裁决，取代
+2026-10-07「联网工具不单独处理」，见产品规则 §9 第 5 条）。同日补充：Claude Code 受邀者的 WebFetch 改由受邀者电脑的
+执行器提供、用受邀者的网络抓取（`apps/desktop/src/main/remote-agent/executor/webFetch.ts`）；分享 Claude 订阅登录时，
+审批弹窗告知分享者「受邀者的 Agent 能看到你登录 Claude 用的邮箱」。
 
 ## 4. P1 同区域 MVP
 
@@ -196,7 +199,7 @@ WebFetch、WebSearch 等联网工具不单独处理，与同账号远程供应�
 | ID | 工作项 | 说明 |
 |---|---|---|
 | C1-18 | i18n 与术语 | Desktop 五种语言 `common.json`；在 `i18n/glossary.json` 登记「供应商分享」等 `proposed` 条目；跑 `pnpm check:i18n-glossary` |
-| C1-19 | 规则文档同步 | 修订 `docs/dev-rules/protocol-compatibility.md`「远程 Agent」中「只进同账号 allowlist」的表述，补充 providerShare 范围的协议说明 |
+| C1-19 | 规则文档同步 | 修订 `docs/dev-rules/protocol-compatibility/remote-agent.md`「远程 Agent」中「只进同账号 allowlist」的表述，补充 providerShare 范围的协议说明 |
 
 ### 4.3 数据模型（服务端草案）
 
@@ -285,5 +288,6 @@ WebFetch、WebSearch 等联网工具不单独处理，与同账号远程供应�
 
 1. 不限分享人数；链接 5 分钟过期、不限次数生成，不做未使用链接管理；申请提交后 24 小时内有效。
 2. 申请只能在电脑上完成，手机打开链接只提示到电脑上打开。
-3. WebFetch、WebSearch 等联网工具与同账号远程供应商一致，不单独处理。
+3. ~~WebFetch、WebSearch 等联网工具与同账号远程供应商一致，不单独处理。~~ 2026-10-10 改为：受邀者会话的
+   Agent 自带工具按白名单开放，WebFetch 关闭、WebSearch 保留（产品规则 §9 第 5 条）。
 4. 身份只展示昵称和头像，用 auth-server 签发的身份名片（D7）；不展示也不收集邮箱、手机号（含脱敏）、组织、区域；不新增、也不使用任何查看他人资料的能力。

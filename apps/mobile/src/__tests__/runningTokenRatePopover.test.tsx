@@ -186,8 +186,10 @@ const bindings = {
   Text: ({ children }: any) => createElement("span", {}, children),
   BlurBackdrop: () => null,
   FLOATING_CHROME_BLUR_INTENSITY: 55,
-  Platform: { OS: "ios" },
-  Sparkles: () => null,
+  makeComposerActivityPillStyles: () => ({}),
+  composerActivityPillOverlayColor: () => "transparent",
+  ComposerActivityPill: ({ label, live, children }: any) =>
+    createElement("span", { "data-testid": "session.composerActivityPill", "aria-live": live ? "polite" : undefined }, label, children),
   ArrowDown: () => null,
   iconSize: {},
   iconStroke: {},
@@ -517,18 +519,47 @@ it.each(["onPress", "onLongPress"])(
   },
 );
 
-it("uses paired generation samples, expires recent speed, and isolates a different task", async () => {
+// Exercise the real status row, which supplies managed history to the pinned card.
+it("shows recent throughput only in the pinned card while live speed is unavailable", async () => {
+  const speed = { rate: 50, average: 40, tokens: 80, elapsedMs: 2000, streaming: true, peak: 75 };
+  const renderStatus = (streaming: boolean, rate = speed.rate) => act(async () => root.render(
+    createElement(ActivityStatus, {
+      ...base, visible: true, sideTaskRunning: false, reconnectAttempt: null,
+      tokenUsage: 100, tokenSpeed: { ...speed, streaming, rate, totalOutputTokens: 5300 },
+    }),
+  ));
+  await renderStatus(true);
+  await gesture("onPress");
+  expect(card()!.textContent).toContain("50");
+  await renderStatus(false, speed.average);
+  expect(card()!.textContent).toContain("50");
+  expect(card()!.textContent).toContain("40 tok/s");
+  expect(card()!.textContent).toContain("5.3k tok");
+  expect(card()!.textContent).toContain("75 tok/s");
+  const trigger = () => host.querySelector('[data-testid="session.tokenRate.trigger"]')!;
+  expect(trigger().textContent).not.toContain("50 tok/s");
+  await renderStatus(true, 0);
+  expect(trigger().textContent).not.toContain("50 tok/s");
+  expect(card()!.textContent).toContain("50");
+  await renderStatus(true);
+  expect(card()!.textContent).toContain("50");
+});
+
+it("uses paired generation samples, keeps the last reading past a minute, and isolates a different task", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(1000);
   await render();
   await render({ outputTokens: 100, generationDurationMs: 1000 });
-  await render({ outputTokens: 150, generationDurationMs: 2000 });
+  await render({ outputTokens: 150, totalOutputTokens: 5300, generationDurationMs: 2000 });
   await gesture("onPress");
   expect(card()!.textContent).toContain("50");
   expect(card()!.textContent).toContain("75 tok/s");
+  expect(card()!.textContent).toContain("5.3k tok");
   expect(card()!.textContent).toContain("100 tok/s");
+  // The card describes the turn: its last reading stays after a minute (it used to turn into a dash).
   await act(async () => vi.advanceTimersByTime(60_000));
-  expect(card()!.textContent).toContain("—");
+  expect(card()!.textContent).toContain("50");
+  expect(card()!.textContent).not.toContain("—");
   await render({ key: "other", sessionKey: "account/device/other" });
   expect(card()).toBeNull();
   await gesture("onPressIn");
@@ -585,4 +616,35 @@ it("moves screen reader focus into the pinned card and back to the trigger, exce
   await act(async () => harness.outsideTap!.onOutsideTap());
   expect(card()).toBeNull();
   expect(harness.focus).toEqual(["text:session.screen.currentRate"]);
+});
+
+it.each([
+  { label: 'switching computers' },
+  { label: 'reconnecting', attempt: 2, maxAttempts: 5 },
+])('shows only $label, without timer or token metadata, while recovery is pending', async (pendingRecovery) => {
+  await act(async () => root.render(createElement(ActivityStatus, {
+    ...base, visible: true, tokenUsage: 500, sideTaskRunning: false, reconnectAttempt: null,
+    slowSendPhase: 'sending', pendingRecovery,
+  })));
+  const progress = pendingRecovery.attempt ? `${pendingRecovery.attempt}/${pendingRecovery.maxAttempts}` : '';
+  expect(host.textContent).toBe(pendingRecovery.label + progress);
+  expect(host.querySelector('[data-testid="session.composerActivityPill"]')).not.toBeNull();
+  expect(host.querySelector('[data-testid="session.tokenRate.trigger"]')).toBeNull();
+});
+
+it('keeps a slow new-task send in the activity row, then continues as thinking', async () => {
+  const show = async (slowSendPhase: string | null) => act(async () => root.render(createElement(ActivityStatus, {
+    ...base, visible: true, tokenUsage: 0, sideTaskRunning: false, reconnectAttempt: null, slowSendPhase,
+  })));
+  const pillNode = () => host.querySelector('[data-testid="session.composerActivityPill"]');
+  const pill = () => pillNode()?.textContent;
+  await show('connecting');
+  expect(pill()).toBe('session.new.slowSend.connecting');
+  // Phases are announced (the old in-composer notice was a polite live region); thinking is not.
+  expect(pillNode()?.getAttribute('aria-live')).toBe('polite');
+  await show('sending');
+  expect(pill()).toBe('session.new.slowSend.sending');
+  await show(null);
+  expect(pill()).toBe('session.screen.thinking');
+  expect(pillNode()?.getAttribute('aria-live')).toBeNull();
 });
