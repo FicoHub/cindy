@@ -1677,7 +1677,7 @@ import {
   getSessionRuntimeControlSnapshot,
   isPendingSessionRuntimeRouteExplicit,
   recordUserSessionRuntimeMutation,
-  normalizeRuntimeAxesForModel,
+  normalizeRuntimeAxesForStartRoute,
   remapSessionRuntimeProvider,
   resolveCompatibleSessionRuntimeEffort,
   sessionRuntimeControlOwnerEpochMatches,
@@ -9938,20 +9938,17 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     const normalizeRuntimeOptionsForRoute = () => {
       o.effort = requestedEffort;
       o.fastMode = requestedFastMode;
-      if (o.remoteHostId || o.agentDeviceId) return;
-      // Plugin engines resolve effort against their own model list.
-      const builtinKind = builtinAgentKindOrNull(o.agentKind);
-      if (!builtinKind) return;
-      const catalog = getActiveCatalog();
-      const effortProviderId = resolveDesktopModelContextProviderId(
-        catalog, builtinKind, o.providerId, o.model,
-      );
-      const provider = catalog.providers.find((candidate) => candidate.id === effortProviderId);
-      const model = findCatalogModel(provider, o.model, builtinKind);
-      if (!model) return;
-      const axes = normalizeRuntimeAxesForModel(model, {
-        effort: o.effort ?? null, fastMode: o.fastMode ?? false,
+      const axes = normalizeRuntimeAxesForStartRoute({
+        providers: getActiveCatalog().providers,
+        agentKind: builtinAgentKindOrNull(o.agentKind),
+        model: o.model,
+        remote: Boolean(o.remoteHostId || o.agentDeviceId),
+        resolveProviderId: (agentKind) => resolveDesktopModelContextProviderId(
+          getActiveCatalog(), agentKind, o.providerId, o.model,
+        ),
+        axes: { effort: o.effort ?? null, fastMode: o.fastMode ?? false },
       });
+      if (!axes) return;
       if (o.effort !== undefined) o.effort = axes.effort ?? undefined;
       o.fastMode = axes.fastMode;
     };
@@ -10208,24 +10205,20 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       // the native adapter just captured, or the first bridge request can still send
       // an obsolete effort / unsupported Fast. SSH and other-computer routes are
       // validated by the remote side, so their stored values pass through as before.
-      const localHydrateKind = !o.remoteHostId && !o.agentDeviceId
-        ? builtinAgentKindOrNull(o.agentKind)
-        : null;
-      const localHydrateModel = localHydrateKind
-        ? findCatalogModel(
-          getActiveCatalog().providers.find(
-            (candidate) => candidate.id === (getSessionProvider(session.id) ?? o.providerId ?? null),
-          ),
-          session.model,
-          localHydrateKind,
-        )
-        : undefined;
-      if (localHydrateModel) {
-        const axes = normalizeRuntimeAxesForModel(localHydrateModel, runtimeOverride
+      const hydratedSessionId = session.id;
+      const localAxes = normalizeRuntimeAxesForStartRoute({
+        providers: getActiveCatalog().providers,
+        agentKind: builtinAgentKindOrNull(o.agentKind),
+        model: session.model,
+        remote: Boolean(o.remoteHostId || o.agentDeviceId),
+        resolveProviderId: () => getSessionProvider(hydratedSessionId) ?? o.providerId ?? null,
+        axes: runtimeOverride
           ? { effort: runtimeOverride.effort, fastMode: runtimeOverride.fastMode }
-          : { effort: efRow?.effort ?? null, fastMode: efRow?.fastMode ?? false });
-        setSessionEffort(session.id, axes.effort);
-        setSessionFastMode(session.id, axes.fastMode);
+          : { effort: efRow?.effort ?? null, fastMode: efRow?.fastMode ?? false },
+      });
+      if (localAxes) {
+        setSessionEffort(session.id, localAxes.effort);
+        setSessionFastMode(session.id, localAxes.fastMode);
       } else if (runtimeOverride) {
         setSessionEffort(session.id, runtimeOverride.effort);
         setSessionFastMode(session.id, runtimeOverride.fastMode);
@@ -14751,11 +14744,6 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
           // 队列里,表现就是「对方做完了,发起方没被叫醒」。
           ...(dbRow.providerId ? { providerId: dbRow.providerId } : {}),
         });
-        // Bot child rows already contain their inherited effort/Fast. Reconcile
-        // before native creation; hydrating the bridge store afterwards cannot
-        // update Codex's captured first-turn options. Bootstrap still applies
-        // any effective runtime override after this persisted baseline.
-        await reconcileCreateOptsAgainstDb(targetSessionId, createOpts);
         await synthesizeOrcaVendorOptionsFromDb(targetSessionId, createOpts);
         if (createOpts.extraDirs === undefined) {
           try {

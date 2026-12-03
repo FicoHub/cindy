@@ -6,9 +6,11 @@ import { clearAllSessionProviders } from '../maker-host/session-provider-store.j
 import { clearAllSessionRuntimeAxes } from '../maker-host/session-effort-store.js';
 import {
   connectedProvidersForAgent,
+  findCatalogModel,
   isModelSelectableForNewRoute,
   resolveCodexCompatibilityWireProtocol,
   type CatalogModel,
+  type Provider,
   type ProviderView,
 } from '@cindy/model-providers';
 
@@ -724,6 +726,29 @@ export function normalizeRuntimeAxesForModel(
       ? axes.fastMode
       : false,
   };
+}
+
+/**
+ * Effort / Fast for the route a task actually starts on, shared by the native
+ * creation options (captured before bridge hydration) and the bridge store
+ * hydrated right after. Returns null when this computer's catalog cannot judge
+ * the route: SSH hosts and agents on another computer resolve it against their
+ * own catalog, plugin engines (`agentKind: null`) own their model list, and an
+ * unknown model keeps the caller's values.
+ */
+export function normalizeRuntimeAxesForStartRoute(params: {
+  providers: readonly (Provider | ProviderView)[];
+  agentKind: AgentKind | null;
+  model: string | null | undefined;
+  remote: boolean;
+  resolveProviderId: (agentKind: AgentKind) => string | null | undefined;
+  axes: { effort: Effort | null; fastMode: boolean | 'ultrafast' };
+}): { effort: Effort | null; fastMode: boolean | 'ultrafast' } | null {
+  if (params.remote || !params.agentKind || !params.model) return null;
+  const providerId = params.resolveProviderId(params.agentKind) ?? null;
+  const provider = params.providers.find((candidate) => candidate.id === providerId);
+  const model = findCatalogModel(provider, params.model, params.agentKind);
+  return model ? normalizeRuntimeAxesForModel(model, params.axes) : null;
 }
 
 /** A cleared fixed-effort axis must not revive the NOT NULL row's historical rank. */

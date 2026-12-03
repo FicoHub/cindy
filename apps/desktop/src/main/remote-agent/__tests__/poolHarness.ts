@@ -35,7 +35,7 @@ import { SessionCreationCleanupPendingError } from '@cindy/maker-core';
 import { createAcpLeadBriefingHandoff, prepareAcpRoleBriefingForStart } from '../../maker-ipc/orcaSessionStartOptions';
 import { resolveAgentSendToSessionHint } from '@cindy/maker-shared/agent-input-projection';
 import { dbToMakerEngineKind } from '../../../shared/agentKindConversion.js';
-import { applySessionRuntimeOverrideForStart } from '../../maker-ipc/sessionRuntimeControl.js';
+import { applySessionRuntimeOverrideForStart, normalizeRuntimeAxesForStartRoute } from '../../maker-ipc/sessionRuntimeControl.js';
 import type { ContextOverflowRolloverDeps } from '../../maker-ipc/contextOverflowRollover.js';
 import { RemoteConnectionPool } from '../controller/connectionPool';
 import { hostRewritesResumeId, startRemoteAgentSession, takeStoppedSharedReconnectOffer, withSharedReconnectHandoff, withSharedReconnectOfferCapture, type StartRemoteAgentDeps } from '../controller/startRemote';
@@ -233,6 +233,7 @@ export function sharedAccountRegisterWiring(ports: Record<string, unknown> & {
     getSessionProvider: noop,
     getActiveCatalog: () => ({ providers: [] }),
     builtinAgentKindOrNull: noop,
+    normalizeRuntimeAxesForStartRoute,
     setSessionEffort: noop,
     setSessionFastMode: noop,
     PROVIDER_GROUP_SUPERSEDED_ERROR: 'Provider group recovery was superseded',
