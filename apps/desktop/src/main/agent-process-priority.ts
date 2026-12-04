@@ -49,6 +49,7 @@ import {
 const execFileAsync = promisify(execFile);
 
 const DEFAULT_INTERVAL_MS = 15_000;
+const PROCESS_SCAN_MAX_BUFFER = 8 * 1024 * 1024;
 
 export interface AgentProcessRow {
   pid: number;
@@ -336,7 +337,7 @@ async function scanPosix(acpHarnessPids: readonly number[] = []): Promise<AgentP
   const { stdout } = await execFileAsync('ps', ['-Aww', '-o', 'pid=,ppid=,command='], {
     encoding: 'utf8',
     timeout: 5_000,
-    maxBuffer: 8 * 1024 * 1024,
+    maxBuffer: PROCESS_SCAN_MAX_BUFFER,
   });
   return parsePosixAgentProcesses(stdout, process.pid, acpHarnessPids);
 }
@@ -463,7 +464,7 @@ async function scanWindows(acpHarnessPids: readonly number[] = []): Promise<Agen
   const { stdout } = await execFileAsync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],
-    { encoding: 'utf8', timeout: 10_000, windowsHide: true },
+    { encoding: 'utf8', timeout: 10_000, windowsHide: true, maxBuffer: PROCESS_SCAN_MAX_BUFFER },
   );
   return parseWindowsAgentProcesses(stdout, process.pid, acpHarnessPids);
 }

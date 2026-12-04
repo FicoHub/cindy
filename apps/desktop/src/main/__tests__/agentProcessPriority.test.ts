@@ -54,6 +54,10 @@ vi.mock('node:child_process', () => ({
     {
       [Symbol.for('nodejs.util.promisify.custom')]: (...callArgs: unknown[]) => {
         cpMock.lastArgs = callArgs;
+        const { maxBuffer = 1024 * 1024 } = callArgs[2] as { maxBuffer?: number };
+        if (Buffer.byteLength(cpMock.stdout) > maxBuffer) {
+          return Promise.reject(new RangeError('stdout maxBuffer length exceeded'));
+        }
         return Promise.resolve({ stdout: cpMock.stdout, stderr: '' });
       },
     },
@@ -397,6 +401,66 @@ describe('agent process discovery', () => {
     }
     // 无活体 ACP harness 时不附加额外 CIM 查询,零开销
     expect(script).not.toContain('ParentProcessId=');
+  });
+
+  // #15682: 小样本扫描未覆盖 execFile 的默认 1 MiB 上限。用实测字节数的
+  // CIM 输出经 scanWindows → watcher tick 验证两档优先级与实例隔离（unit）。
+  it('governs only owned Windows agents across repeated ticks with a large CIM response', async () => {
+    const payloadBytes = 1_193_137;
+    const root = `C:\\Users\\u\\AppData\\Roaming\\${userDataDir}`;
+    const ownedRows = [
+      `9101|${process.pid}|${root}\\claude-code\\v1\\claude.exe`,
+      `9102|${process.pid}|${root}\\codex-package\\v1\\codex.exe`,
+      `9103|${process.pid}|${root}\\pi\\v1\\pi.exe`,
+      'ACP|9201|9001|agy.exe',
+      'ACP|9202|9002|cmd.exe',
+      'ACP|9203|9202|dsh.exe',
+    ];
+    const excludedRows = [
+      `ACP|9001|${process.pid}|cindy.exe`,
+      `ACP|9002|${process.pid}|cindy.exe`,
+      `ACP|9003|${process.pid}|shared-worker.exe`,
+      'ACP|9301|9003|agy.exe',
+      `9401|999999|${root}\\pi\\v1\\pi.exe`,
+    ];
+    // Place owned rows after the default buffer boundary, as in a busy process table.
+    const tail = [...excludedRows, ...ownedRows].join('\r\n');
+    const filler = `999999|${root}\\codex\\v1\\codex.exe --input ${'x'.repeat(1024)}\r\n`;
+    const prefixBytes = payloadBytes - Buffer.byteLength(tail);
+    // Five-digit PIDs plus a separator keep every filler row the same byte length.
+    const rowBytes = 6 + Buffer.byteLength(filler);
+    const fillerRows = Array.from({ length: Math.floor(prefixBytes / rowBytes) },
+      (_, i) => `${10000 + i}|${filler}`);
+    cpMock.stdout = fillerRows.join('') + ' '.repeat(prefixBytes % rowBytes) + tail;
+    expect(Buffer.byteLength(cpMock.stdout)).toBe(payloadBytes);
+
+    let tier: AgentProcessPriority = 'low';
+    const scan = vi.fn(() => __testing.scanWindows([9001, 9002]));
+    const apply = vi.fn(async (): Promise<ApplyPriorityResult> => 'applied');
+    const watcher = createAgentProcessPriorityWatcher({
+      readPriority: () => tier,
+      scanAgentProcesses: scan,
+      applyPriority: apply,
+      log: fakeLog,
+    });
+    const ownedPids = [9101, 9102, 9103, 9201, 9202, 9203];
+    for (const desired of ['low', 'lowest'] as const) {
+      tier = desired;
+      await watcher.tickOnce();
+      const [file, argv, options] = cpMock.lastArgs;
+      expect(file).toBe('powershell.exe');
+      expect(argv).toEqual(['-NoProfile', '-NonInteractive', '-Command', expect.any(String)]);
+      expect(options).toMatchObject({ encoding: 'utf8', timeout: 10_000, windowsHide: true });
+      const { maxBuffer = 1024 * 1024 } = options as { maxBuffer?: number };
+      expect(maxBuffer).toBeGreaterThanOrEqual(payloadBytes);
+      expect(apply.mock.calls).toEqual(ownedPids.map(pid => [
+        pid, desired, desired === 'low' ? undefined : 'low',
+      ]));
+      apply.mockClear();
+      await watcher.tickOnce();
+      expect(apply).not.toHaveBeenCalled();
+    }
+    expect(scan).toHaveBeenCalledTimes(4);
   });
 
   // 测试价值
