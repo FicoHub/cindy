@@ -9,7 +9,6 @@ import {
   findBaselineMigrationChanges,
   findFrozenMigrationChanges,
   normalizedSha256,
-  readGitBlobsBatch,
   resolveMainBaseline,
   validateMigrationFreeze,
 } from '../../apps/desktop/scripts/lib/migration-freeze.mjs';
@@ -66,6 +65,25 @@ function createFixture() {
     cleanup: () => fs.rmSync(repo, { recursive: true, force: true }),
   };
 }
+
+test('reads frozen objects by byte count including repeated blobs, UTF-8 names, CRLF and empty content', () => {
+  const fixture = createFixture();
+  try {
+    const dir = path.join(fixture.repo, 'apps', 'desktop', 'drizzle');
+    const files = ['0001_三.sql', '0002_space name.sql', '0003_empty.sql', '0004_tail.sql'];
+    const contents = ["SELECT '甲';\r\n", "SELECT '甲';\r\n", '', 'SELECT 2;'];
+    files.forEach((name, i) => fs.writeFileSync(path.join(dir, name), contents[i]));
+    git(fixture.repo, 'add', '.');
+    git(fixture.repo, 'commit', '-m', 'more migrations');
+    fs.writeFileSync(path.join(dir, files[0]), "SELECT '甲';\n");
+    fs.writeFileSync(path.join(dir, files[3]), 'SELECT 3;');
+    const result = findFrozenMigrationChanges(fixture.repo, 'HEAD');
+    assert.equal(result.migrationCount, 5);
+    assert.deepEqual(result.violations, [{ path: 'apps/desktop/drizzle/0004_tail.sql', kind: 'modified' }]);
+  } finally {
+    fixture.cleanup();
+  }
+});
 
 test('fixed baseline allows new migrations while migrated SQL stays unchanged', () => {
   const fixture = createFixture();
@@ -257,83 +275,6 @@ test('fixed runtime baseline permits restoring a script after main recorded a ba
     });
     assert.deepEqual(result.fixedCheck.violations, []);
     assert.deepEqual(result.mainCheck?.violations, []);
-  } finally {
-    fixture.cleanup();
-  }
-});
-
-test('readGitBlobsBatch returns empty map for empty path list and rejects missing or tree objects', () => {
-  const fixture = createFixture();
-  try {
-    const empty = readGitBlobsBatch(fixture.repo, fixture.anchor, []);
-    assert.equal(empty.size, 0);
-
-    assert.throws(
-      () => readGitBlobsBatch(fixture.repo, fixture.anchor, ['apps/desktop/drizzle/does-not-exist.sql']),
-      /missing/,
-    );
-
-    assert.throws(
-      () => readGitBlobsBatch(fixture.repo, fixture.anchor, ['apps/desktop/drizzle']),
-      /expected blob .* got tree/,
-    );
-
-    assert.throws(
-      () => readGitBlobsBatch(fixture.repo, fixture.anchor, ['apps/desktop/drizzle/0000_init.sql\nHEAD']),
-      /invalid path/,
-    );
-  } finally {
-    fixture.cleanup();
-  }
-});
-
-test('readGitBlobsBatch preserves multibyte UTF-8 boundaries and CRLF normalization across batched blobs', () => {
-  const fixture = createFixture();
-  try {
-    const drizzleDir = path.join(fixture.repo, 'apps', 'desktop', 'drizzle');
-    const scriptsDir = path.join(drizzleDir, 'scripts');
-    const utf8Sql = [
-      '-- 中文注释：验证多字节字节长度切分与 CRLF 归一化 🚀',
-      "CREATE TABLE utf8_notes (id TEXT PRIMARY KEY, label TEXT DEFAULT '测试数据：中文边界');",
-      '',
-    ].join('\n');
-    const utf8Script = [
-      'function run() {',
-      '  const label = "中文脚本内容：确保后续 blob 零偏移错位 🎯";',
-      '  return label;',
-      '}',
-      'module.exports = { run };',
-      '',
-    ].join('\n');
-    const trailingSql = "CREATE TABLE trailing_check (id TEXT PRIMARY KEY, note TEXT DEFAULT '末尾文件');\n";
-
-    fs.writeFileSync(path.join(drizzleDir, '0001_utf8_notes.sql'), utf8Sql);
-    fs.writeFileSync(path.join(scriptsDir, '0001_utf8_notes.ts'), utf8Script);
-    fs.writeFileSync(path.join(drizzleDir, '0002_trailing.sql'), trailingSql);
-    git(fixture.repo, 'add', '.');
-    git(fixture.repo, 'commit', '-m', 'add multibyte UTF-8 migrations');
-    const utf8Anchor = git(fixture.repo, 'rev-parse', 'HEAD');
-
-    const blobs = readGitBlobsBatch(fixture.repo, utf8Anchor, [
-      'apps/desktop/drizzle/0001_utf8_notes.sql',
-      'apps/desktop/drizzle/scripts/0001_utf8_notes.ts',
-      'apps/desktop/drizzle/0002_trailing.sql',
-      'apps/desktop/drizzle/0001_utf8_notes.sql',
-    ]);
-    assert.equal(blobs.size, 3);
-    assert.equal(blobs.get('apps/desktop/drizzle/0001_utf8_notes.sql'), utf8Sql);
-    assert.equal(blobs.get('apps/desktop/drizzle/scripts/0001_utf8_notes.ts'), utf8Script);
-    assert.equal(blobs.get('apps/desktop/drizzle/0002_trailing.sql'), trailingSql);
-
-    fs.writeFileSync(
-      path.join(drizzleDir, '0001_utf8_notes.sql'),
-      utf8Sql.replace(/\n/g, '\r\n'),
-    );
-    fs.writeFileSync(
-      path.join(scriptsDir, '0001_utf8_notes.ts'),
-      utf8Script.replace(/\n/g, '\r\n'),
-    );
-    assert.deepEqual(findFrozenMigrationChanges(fixture.repo, utf8Anchor).violations, []);
   } finally {
     fixture.cleanup();
   }

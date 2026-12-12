@@ -341,7 +341,11 @@ test.runIf(shouldPatchElectronPackagerUnzip(process.platform, process.versions.n
   () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cindy-forge-cli-preload-'));
     try {
-      const desktopDir = path.join(root, 'desktop with spaces');
+      const repoDir = path.join(root, 'repo with spaces');
+      const desktopDir = path.join(repoDir, 'apps', 'desktop');
+      const budgetDest = path.join(repoDir, 'scripts', 'shared', 'local-work-budget.mjs');
+      fs.mkdirSync(path.dirname(budgetDest), { recursive: true });
+      fs.copyFileSync(new URL('../../../../scripts/shared/local-work-budget.mjs', import.meta.url), budgetDest);
       for (const rel of [
         'scripts/forge-cli.mjs',
         'scripts/ci/package-lib.mjs',
