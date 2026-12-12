@@ -1,3 +1,4 @@
+import { SessionHistorySearch } from './SessionHistorySearch';
 import { SessionRightSidebarRegistration } from './SessionRightSidebarRegistration';
 import { isSameAcpModelRoute } from '@cindy/maker-shared/model-route';
 import { useInCompanionSplitPane, useSplitPaneFocus } from '@/features/cc-agent/splitPaneFocus';
@@ -7769,6 +7770,9 @@ function CCAgentSessionContent({
       ref={containerRef}
       className={cn('relative h-full w-full', isCompact && 'chat-rail-compact')}
     >
+      {viewVisible && paneFocused && sessionId && navigationMode !== 'sidebar-embedded' && (
+        <SessionHistorySearch key={sessionId} sessionId={sessionId} />
+      )}
       <SessionNavigationModeProvider
         mode={navigationMode}
         onSessionNavigate={onSessionNavigate}
