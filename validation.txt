@@ -1,0 +1,108 @@
+ordered A/image/middle/B/file 0 2 4 5 6
+desktop-types 0
+host-types 0
+engineering-source 0
+maker-core-types 0
+check:test-hygiene 0
+maker-shared-types 2
+check:i18n 0
+check:i18n-glossary 0
+check:brand-terminology 0
+live 0 stop 0
+ui-changed 2
+check:host-channels 0
+ui-queue 0
+check:design-inventory 0
+check:dev-docs 0
+host-suite 1
+check:host-migration-direction 0
+check:engineering-guards 1
+db-validate 0
+
+Full related: candidate exit 1; main exit 1. Test names and comparison:
+两边失败  src/__tests__/mcpAppCard.test.tsx > displays a keyboard-time measurement without storing it when the static fallback settles
+两边失败  src/__tests__/mcpAppCard.test.tsx > persists a live card measurement after a slow account read without writing into the next account
+两边通过  src/main/bot-import/__tests__/sources.test.ts > discovers 142 grouped Hermes skills and all memory documents, excluding archives and skill support folders
+两边通过  src/main/bot-import/__tests__/sources.test.ts > uses OpenClaw declared names, skillKey, grouped roots and plugin sources in native precedence order
+两边失败  src/main/cindy-make/__tests__/taskWorkspace.test.ts > prepareCindyMakeWorkspace > installs unverified content whose lockfile and archive metadata are benign
+仅候选失败  src/main/maker-ipc/__tests__/agent-input-coordinator.test.ts > Bot subscription startup admission > restores the original local ACP shared-service startup input: recover
+仅候选失败  src/main/maker-ipc/__tests__/scheduledModelSelection.test.ts > maker:set-model while a temporary scheduledModelBaseline is active > sends the failed head once on the explicitly selected local runtime
+两边通过  src/main/provider-sync/__tests__/providerSyncCore.test.ts > provider sync > never reports more than what happened, in whatever order things happen
+两边通过  src/main/provider-sync/__tests__/providerSyncCore.test.ts > provider sync when the connection to the server comes back > reads everything again by itself after a change it was told about could not be read
+两边通过  src/main/provider-sync/__tests__/providerSyncCore.test.ts > provider sync when the connection to the server comes back > reads everything again by itself after a full read that failed, once however many reads failed
+两边通过  src/main/provider-sync/__tests__/providerSyncCore.test.ts > provider sync when the connection to the server comes back > tries again by itself, further and further apart, while the server cannot be reached
+两边失败  src/main/remote-desktop/__tests__/clipboardCounter.test.ts > reuses one process but queries fresh counters, including concurrent portable reads
+两边通过  src/main/skillhub/__tests__/installService.test.ts > skillhub/installService > recovers provable legacy and precise receipts but retains ambiguous identities after restart
+仅候选失败  src/renderer/__tests__/unifiedModelPanelRendering.test.tsx > Teammate settings with the real model picker > opens the real config and saves the selected source, harness, effort and Fast as one route
+两边失败  src/renderer/__tests__/useRemoteSessionExit.test.tsx > useRemoteSessionExit (real remoteProjectsStore) > keeps the correct destination when absent from snapshot precedes the remaining bulk receipt
+两边失败  src/renderer/__tests__/useRemoteSessionExit.test.tsx > useRemoteSessionExit (real remoteProjectsStore) > keeps the correct destination when deleted precedes the remaining bulk receipt
+两边失败  src/renderer/__tests__/useRemoteSessionExit.test.tsx > useRemoteSessionExit (real remoteProjectsStore) > keeps the correct destination when deleted then Settings precedes the remaining bulk receipt
+两边失败  src/renderer/__tests__/useRemoteSessionExit.test.tsx > useRemoteSessionExit (real remoteProjectsStore) > keeps the correct destination when device removed precedes the remaining bulk receipt
+两边失败  src/renderer/__tests__/useRemoteSessionExit.test.tsx > useRemoteSessionExit (real remoteProjectsStore) > keeps the correct destination when search jump then deletion precedes the remaining bulk receipt
+两边失败  src/renderer/components/new-chat/__tests__/chatInputAnnotationAbort.test.tsx > a review click in the original composer delivers once and refreshes the subscribed review card
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Narrow rail navigation > lays out plugin main views in the saved order and keeps hidden ones in More
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Narrow rail navigation > moves unchecked entries into More and opens the same destination
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > discards remembered destinations when the account scope changes
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > does not seed a new owner from the unchanged router entry
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > keeps a teammate chat open when search becomes active on it
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > keeps same-name root and enterprise arrivals separate in More
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > keeps the previous task when visiting automations before plugins
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > moves every unchecked entry into More and opens the same destination
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > opens the page and manage action for the exact _ns__acme__xd-sites instance in More
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > opens the page and manage action for the exact _root__xd-sites instance in More
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > opens the page and manage action for the exact xd-sites instance in More
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > returns to the task index after entering plugins from /cc-agent/scheduled without a previous task
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > Sidebar navigation rows and More > returns to the task index after entering plugins from /cc-agent/scheduled/?filter=enabled#schedule-1 without a previous task
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > left navigation New button open-in-new-window > opens a new window on Command+Click on macOS while keeping plain click and Ctrl+Click in-window
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > left navigation New button open-in-new-window > opens a new window on Ctrl+Click on Windows while keeping Meta+Click in-window
+两边失败  src/renderer/components/sidebar/__tests__/SidebarTopNav.test.tsx > selects Plugins while keeping the task visible until the plugin module is ready
+两边失败  src/renderer/components/splash/__tests__/hostMigration.test.ts > cold main Splash reads the paused real backup before database installation and exits only after release
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'goal' new-task route (retry: false, reload: true, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'goal' new-task route (retry: false, reload: undefined, reject: undefined, edit: true, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'goal' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'goal' new-task route (retry: true, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'local-slash' new-task route (retry: false, reload: true, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'local-slash' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'same-view', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'local-slash' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'unknown', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: true, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: true, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: true, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'reloaded', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'same-view', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'unknown', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: true, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'ordinary' new-task route (retry: true, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: true, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'remote-media', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: 'remote-unknown', clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: true, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: true)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: false, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote' new-task route (retry: true, reload: undefined, reject: undefined, edit: undefined, append tasks: undefined, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/__tests__/newTaskTeamRoute.test.tsx > handles first input from the 'remote-goal' new-task route (retry: true, reload: undefined, reject: undefined, edit: undefined, append tasks: true, reload assignments: undefined, retry rejected input: undefined, clock skew: undefined, desktop command: undefined, legacy Host: undefined)
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with Back from Settings
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with Settings loading
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with Settings open
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with a second deletion push
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with index destination loading
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with index destination open
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with index loading
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with search jump consumed
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > deletion push before the receipt, with worker jump consumed
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > keeps Settings loading during jump cleanup when the last task deletion finishes
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > keeps Settings loading when the last task deletion finishes
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/deleteSessionNavigation.test.tsx > keeps Settings open when the last task deletion finishes
+两边失败  src/renderer/features/cc-agent/hooks/__tests__/useSessionLifecycleActions.test.tsx > explicit remote archive in the all-tasks view > commits the new router view before the exact remote archive can dispatch
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginPage.navigation.test.tsx > allows history forward out of installed detail
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginPage.navigation.test.tsx > allows history forward out of market detail
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginPage.navigation.test.tsx > returns from installed detail before leaving on history back
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginPage.navigation.test.tsx > returns from market detail before leaving on history back
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > keeps the current task when an unfinished plugin navigation is superseded
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > keeps the task during a slow import, then restores the plugin route through history
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > opens a plugin deep link with its query and fragment intact
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > retries an intent import that already failed when Plugins is clicked
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > reuses the prewarmed plugin module on the first visit
+两边失败  src/renderer/features/plugin/__tests__/GhostPluginRoute.test.tsx > shares an unfinished intent load and shows its error in the active navigation
+两边失败  src/renderer/features/plugin/__tests__/MarketPluginDetailView.test.tsx > MarketPluginDetailView > opens reviews in the original market frame and restores the score entry on back
