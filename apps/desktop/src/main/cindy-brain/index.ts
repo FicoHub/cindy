@@ -8909,7 +8909,9 @@ export async function installOrUpdateLocalGhostPackageFromForge(
     inspected.manifest,
     inspected.packageSha256,
   );
-  const confirmFacts = legacyForge ? null : forgeOidcInstallConfirmFacts(inspected.manifest, forgeNamespace === null ? 'personal' : membershipKind, forgeNamespace === LOCAL_PLUGIN_NAMESPACE ? 'local' : 'other');
+  const confirmFacts = legacyForge
+    ? forgeOidcInstallConfirmFacts(inspected.manifest, membershipKind, 'other')
+    : forgeOidcInstallConfirmFacts(inspected.manifest, forgeNamespace === null ? 'personal' : membershipKind, forgeNamespace === LOCAL_PLUGIN_NAMESPACE ? 'local' : 'other');
   const oidcConfirm = await confirmForgeOidcInstall(
     confirmFacts,
     (facts) => ensureForgeOidcInstallConfirmBridge().request(facts),

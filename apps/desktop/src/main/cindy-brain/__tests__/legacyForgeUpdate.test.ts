@@ -7,6 +7,12 @@ import { createGhostInstallReceipt, GhostInstallReceiptStore } from '../ghostIns
 import { writeTestCindyPackage } from './cindyPackageFixture.js';
 import { createGhostProductionCallbacks } from './ghostProductionCallbacksFixture.js';
 import { classifyGhostLocalUpdateSource } from '../ghostLocalUpdateSource.js';
+import { createGhostKvStore } from '../ghostKvStore.js';
+import {
+  confirmForgeOidcInstall,
+  forgeOidcInstallConfirmFacts,
+  type ForgeOidcInstallConfirmFacts,
+} from '../forgeOidcInstallConfirmBridge.js';
 import {
   assertGhostInstallConsent,
   confirmedTaskCapability,
@@ -50,7 +56,11 @@ const makeCallbacks = createGhostProductionCallbacks<{
   ],
 });
 
-async function fixture(expandedPermissions = false, membershipKind = 'personal') {
+async function fixture(
+  expandedPermissions = false,
+  membershipKind = 'personal',
+  options: { oidcRecipientExpansion?: boolean; oidcConfirm?: boolean } = {},
+) {
   const root = fs.realpathSync(
     await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cindy-legacy-forge-update-')),
   );
@@ -77,8 +87,14 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
     slots: ['tool', 'network'],
     tools: [{ name: 'read', description: 'Read fixture' }],
     network: {
-      hosts: ['api.example.test'],
+      hosts: options.oidcRecipientExpansion ? ['api.example.test', 'id.example.test', 'more.example.test'] : ['api.example.test'],
       secrets: [
+        ...(options.oidcRecipientExpansion ? [{
+          key: 'identity',
+          label: 'Identity',
+          source: 'oidc-token',
+          inject: { header: 'Authorization', format: 'Bearer {value}', hosts: ['id.example.test'] },
+        }] : []),
         {
           key: 'mail',
           label: 'Mail',
@@ -120,18 +136,25 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
   });
   await store.write(receipt, { relId: id, skillSourceDir: dir });
   expect(manager.list()[0]?.namespaceState).toBe('pending');
-  const retained = path.join(root, 'retained-state.json');
-  const retainedBytes = JSON.stringify({
-    accounts: [{ id: 'account-fixture', token: 'invalid-test-token' }],
-    config: { selected: 'account-fixture' },
-    data: ['fixture'],
-  });
-  await fs.promises.writeFile(retained, retainedBytes);
+  const ownerPath = (...parts: string[]) => path.join(root, 'owner', ...parts);
+  const kv = createGhostKvStore({ getRootDir: () => ownerPath('ghost-kv') });
+  const retainedKv = { accountId: 'account-fixture', config: { selected: 'account-fixture' }, data: ['fixture'] };
+  kv.write(id, retainedKv);
+  const retainedFile = ownerPath('ghost-fs', id, 'notes.txt');
+  await fs.promises.mkdir(path.dirname(retainedFile), { recursive: true });
+  await fs.promises.writeFile(retainedFile, 'fixture data\n');
   const nextManifest = {
     ...manifest,
     version: '2.0.0',
     slots: expandedPermissions ? [...manifest.slots, 'fs'] : manifest.slots,
+    network: options.oidcRecipientExpansion ? {
+      ...manifest.network,
+      secrets: manifest.network.secrets.map((secret) => secret.source === 'oidc-token'
+        ? { ...secret, inject: { ...secret.inject, hosts: ['id.example.test', 'more.example.test'] } }
+        : secret),
+    } : manifest.network,
   };
+  const oidcRequest = vi.fn(async (_facts: ForgeOidcInstallConfirmFacts) => options.oidcConfirm === true);
   const nextFile = await writeTestCindyPackage(path.join(root, 'new.cindy'), nextManifest, {
     'main.js': '// ok\n',
     'settings.html': '<p>Fixture settings</p>',
@@ -156,9 +179,9 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
       user: { membershipKind, orgSlug: 'team-fixture' },
     }),
     forgeInstallOriginForMembership: () => 'agent-forge',
-    forgeOidcInstallConfirmFacts: () => null,
-    confirmForgeOidcInstall: async () => 'not-needed',
-    ensureForgeOidcInstallConfirmBridge: () => ({ request: async () => false }),
+    forgeOidcInstallConfirmFacts,
+    confirmForgeOidcInstall,
+    ensureForgeOidcInstallConfirmBridge: () => ({ request: oidcRequest }),
     syncForgeDebugIdentityConfirmation: vi.fn(),
     findInstalledGhostForDeliveryTarget,
     findInstalledGhostForLocalUpdate,
@@ -171,7 +194,7 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
     isValidPluginNamespace: () => true,
     classifyGhostLocalUpdateSource,
     getPluginMarketLedger: () => ledger,
-    ownerScopedUserDataPath: () => path.join(root, 'ledger.json'),
+    ownerScopedUserDataPath: ownerPath,
     obtainGhostInstallConsent,
     assertGhostInstallConsent,
     confirmedTaskCapability,
@@ -243,6 +266,7 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
     archive,
     runtime,
     prepareAccounts,
+    oidcRequest,
     prompt,
     ledger,
     rejectedBroker,
@@ -263,7 +287,9 @@ async function fixture(expandedPermissions = false, membershipKind = 'personal')
     },
     assertRetained: () => {
       expect(archive).not.toHaveBeenCalled();
-      expect(fs.readFileSync(retained, 'utf8')).toBe(retainedBytes);
+      expect(manager.list().map(installedGhostStoragePart)).toContain(id);
+      expect(kv.readStrict(id)).toEqual(retainedKv);
+      expect(fs.readFileSync(retainedFile, 'utf8')).toBe('fixture data\n');
     },
   };
 }
@@ -422,6 +448,32 @@ describe('pending legacy Forge same-instance update', () => {
     expect(copy.runtime.stop).not.toHaveBeenCalled();
     expect(copy.manager.list().map((ghost) => ghost.manifest.version)).toEqual(['1.0.0']);
     copy.assertRetained();
+  });
+
+  it.each([false, true])('asks an organization member to confirm OIDC before a legacy update widens token recipients (confirm=%s)', async (confirm) => {
+    const f = await fixture(false, 'org', { oidcRecipientExpansion: true, oidcConfirm: confirm });
+    if (confirm) {
+      await expect(f.run()).resolves.toMatchObject({ action: 'updated', ghost: { dir: f.dir } });
+      expect(f.manager.list()[0]?.manifest.version).toBe('2.0.0');
+    } else {
+      await expect(f.run()).rejects.toThrow('用户取消了企业身份插件安装');
+      expect(f.runtime.stop).not.toHaveBeenCalled();
+      expect(f.manager.list()[0]?.manifest.version).toBe('1.0.0');
+    }
+    expect(f.oidcRequest).toHaveBeenCalledOnce();
+    expect(f.oidcRequest.mock.calls[0]?.[0]).toMatchObject({
+      ghostId: id,
+      hosts: ['id.example.test', 'more.example.test'],
+    });
+    expect(f.oidcRequest.mock.calls[0]?.[0]).not.toHaveProperty('purpose');
+    f.assertRetained();
+  });
+
+  it('does not ask a personal account for organization OIDC on a legacy update', async () => {
+    const f = await fixture(false, 'personal', { oidcRecipientExpansion: true });
+    await expect(f.run()).resolves.toMatchObject({ action: 'updated', ghost: { dir: f.dir } });
+    expect(f.oidcRequest).not.toHaveBeenCalled();
+    f.assertRetained();
   });
 
   it('preserves disabled state without changing accounts or configuration', async () => {
