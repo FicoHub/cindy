@@ -16307,6 +16307,7 @@
         },
         "dispatch": {
           "dirUnmapped": "此差事所在之目錄已不屬任何一案，此訊未行。請於側欄將其目錄增為一案，再遣一次。",
+          "worktreeRetry": "獨立 worktree 未備，項目未改。可重發再試。",
           "preparingWorktree": "方備 worktree…",
           "preparingWorktreeProgress": "方備 worktree（{{percent}}%）…"
         }
@@ -20520,6 +20521,7 @@
         "deleteScheduleWarning_other": "所關聯之自運{{names}}將被刪除，不可復原。",
         "deleteSchedulesAndArchive": "刪而歸檔",
         "discardDeleteAndArchive": "棄、刪並歸檔",
+        "checkSchedules": "封存未成，請查所關聯之自運是否已停。",
         "deleteScheduleFailed_one": "差事已封存，惟未能刪除所關聯之自運，請往自運頁手動刪除。",
         "deleteScheduleFailed_other": "差事已封存，惟未能刪除 {{count}} 項所關聯之自運，請往自運頁手動刪除。"
       },

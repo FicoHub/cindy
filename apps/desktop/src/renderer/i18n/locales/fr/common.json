@@ -16549,6 +16549,7 @@
         },
         "dispatch": {
           "dirUnmapped": "Le répertoire de cette tâche n'appartient plus à aucun projet : ce message n'a pas été exécuté. Ajoutez son répertoire comme projet dans la barre latérale, puis renvoyez-le.",
+          "worktreeRetry": "Impossible de préparer un espace de travail isolé. Le projet reste intact. Renvoyez la demande pour réessayer.",
           "preparingWorktree": "Préparation du worktree…",
           "preparingWorktreeProgress": "Préparation du worktree ({{percent}} %)…"
         }
@@ -20854,6 +20855,7 @@
         "deleteScheduleWarning_many": "Les automatisations liées {{names}} seront supprimées et ne pourront pas être restaurées.",
         "deleteSchedulesAndArchive": "Supprimer et archiver",
         "discardDeleteAndArchive": "Ignorer, supprimer et archiver",
+        "checkSchedules": "L’archivage n’a pas abouti. Vérifiez si les automatisations associées sont en pause.",
         "deleteScheduleFailed_one": "Tâche archivée, mais impossible de supprimer l’automatisation liée. Supprimez-la dans Automatisations.",
         "deleteScheduleFailed_other": "Tâche archivée, mais impossible de supprimer {{count}} automatisations liées. Supprimez-les dans Automatisations.",
         "deleteScheduleFailed_many": "Tâche archivée, mais impossible de supprimer {{count}} automatisations liées. Supprimez-les dans Automatisations."

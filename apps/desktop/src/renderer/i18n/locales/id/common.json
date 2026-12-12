@@ -16375,6 +16375,7 @@
         },
         "dispatch": {
           "dirUnmapped": "Direktori tugas ini tidak lagi termasuk proyek mana pun, jadi pesan ini tidak dijalankan. Tambahkan direktorinya sebagai proyek di sidebar, lalu kirim sekali lagi.",
+          "worktreeRetry": "Gagal menyiapkan ruang kerja terisolasi. Proyek tidak berubah. Kirim ulang permintaan untuk mencoba lagi.",
           "preparingWorktree": "Menyiapkan worktree…",
           "preparingWorktreeProgress": "Menyiapkan worktree ({{percent}}%)…"
         }
@@ -20613,6 +20614,7 @@
         "deleteScheduleWarning_other": "Otomatisasi tertaut {{names}} akan dihapus dan tidak dapat dipulihkan.",
         "deleteSchedulesAndArchive": "Hapus dan arsipkan",
         "discardDeleteAndArchive": "Buang, hapus, dan arsipkan",
+        "checkSchedules": "Pengarsipan belum selesai. Periksa apakah otomatisasi terkait dijeda.",
         "deleteScheduleFailed_one": "Tugas diarsipkan, tetapi Otomasi tertaut gagal dihapus. Hapus di Otomasi.",
         "deleteScheduleFailed_other": "Task archived, but failed to delete {{count}} linked automations. Delete them in Automations."
       },

@@ -16392,6 +16392,7 @@
         },
         "dispatch": {
           "dirUnmapped": "Das Verzeichnis dieser Aufgabe gehört zu keinem Projekt mehr, daher wurde diese Nachricht nicht ausgeführt. Füge das Verzeichnis in der Seitenleiste als Projekt hinzu und sende die Nachricht dann erneut.",
+          "worktreeRetry": "Der isolierte Arbeitsbereich konnte nicht erstellt werden. Das Projekt blieb unverändert. Sende die Anfrage zum Wiederholen erneut.",
           "preparingWorktree": "Worktree wird vorbereitet…",
           "preparingWorktreeProgress": "Worktree wird vorbereitet ({{percent}} %)…"
         }
@@ -20631,6 +20632,7 @@
         "deleteScheduleWarning_other": "Die verknüpften Automatisierungen {{names}} werden gelöscht und können nicht wiederhergestellt werden.",
         "deleteSchedulesAndArchive": "Löschen und archivieren",
         "discardDeleteAndArchive": "Verwerfen, löschen und archivieren",
+        "checkSchedules": "Die Archivierung wurde nicht abgeschlossen. Prüfe, ob die verknüpften Automatisierungen pausiert sind.",
         "deleteScheduleFailed_one": "Aufgabe archiviert, aber die verknüpfte Automatisierung konnte nicht gelöscht werden. Bitte unter Automatisierungen löschen.",
         "deleteScheduleFailed_other": "Aufgabe archiviert, aber {{count}} verknüpfte Automatisierungen konnten nicht gelöscht werden. Bitte unter Automatisierungen löschen."
       },
