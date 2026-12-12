@@ -27,6 +27,7 @@ import { registerPluginPage, updatePluginPage } from '../worker/opHandlers/plugi
 import { CLOSE_SHARED_TASKS_FOR_SESSION_SQL } from '../sharedTaskClosureSql.js';
 import { IDLE_ARCHIVE_GUARD_SQL } from '../../task-management/eligibility.js';
 import { assertSessionDeleteTarget, COMMITTED_SIDE_CHAT_WORKER_SQL, ORCA_WORKER_LINK_TEAM_SQL, SIDE_CHAT_CLOSE_TARGET_SQL } from '../sessionDeleteTarget.js';
+import { readSqliteMemoryLimits } from '../worker/memoryLimits.js';
 import { compactToolCardResultWithProjection } from '../../../shared/toolResultPersistCap.js';
 import { UI_ACTION_TRIGGER_PREFIX } from '../../../shared/interruptedTurn.js';
 import { ASYNC_QUESTION_ANSWERED_CLIENT_ID_PREFIX } from '@cindy/maker-shared/interaction';
@@ -38,6 +39,7 @@ let cachedInlineDbWorkerCode: string | null = null;
 
 function buildInlineDbWorkerCode(): string {
   return `
+const readSqliteMemoryLimits = ${readSqliteMemoryLimits.toString()};
 const __name = (fn, name) => Object.defineProperty(fn, "name", { configurable: true, value: name });
 const pendingAcpRebuild = ${pendingAcpRebuild.toString()};
 const applyManualAcpRebuild = ${applyManualAcpRebuild.toString()};
@@ -161,7 +163,8 @@ function applyPragmas(nextDb) {
   nextDb.pragma('journal_mode = WAL');
   nextDb.pragma('foreign_keys = ON');
   nextDb.pragma('synchronous = NORMAL');
-  nextDb.pragma('temp_store = MEMORY');
+  nextDb.pragma('temp_store = FILE');
+  nextDb.pragma('journal_size_limit = 67108864');
   nextDb.pragma('mmap_size = 268435456');
   nextDb.pragma('cache_size = -65536');
   nextDb.pragma('busy_timeout = 5000');
@@ -390,9 +393,6 @@ function createDatabase(opts) {
   const dbOpts = opts && opts.nativeBinding ? { nativeBinding: opts.nativeBinding } : {};
   const nextDb = new Database(dbPath, dbOpts);
   try {
-    // 顺序硬约束（#3841）：temp_store = MEMORY 会立即删除连接上所有已存在的
-    // TEMP 对象（SQLite 文档化语义），pragma 必须先于 TEMP 触发器挂载执行。
-    // 注意：本函数整体位于 WORKER_CODE 模板串内，注释里不能出现反引号。
     applyPragmas(nextDb);
     registerCjkSeg(nextDb);
     ensureCjkFtsTempTriggersInstalled(nextDb);
@@ -424,6 +424,7 @@ function createDatabase(opts) {
   postLog('info', 'db-worker', {
     event: 'dbWorker.init.ok',
     runtimeMode: 'inline',
+    ...readSqliteMemoryLimits(nextDb),
     userId: opts && opts.userId,
     dbPath,
   });

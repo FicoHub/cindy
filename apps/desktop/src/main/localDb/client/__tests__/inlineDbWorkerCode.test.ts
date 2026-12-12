@@ -63,6 +63,7 @@ import { runPluginUsageTransaction } from '../../worker/opHandlers/pluginUsageTx
 import { runReviewStartTransaction } from '../../worker/opHandlers/reviewStartReceiptTx.js';
 import { runSessionImportTransaction } from '../../worker/opHandlers/sessionImportTx.js';
 import { runTaskTagsTransaction } from '../../worker/opHandlers/taskTagsTx.js';
+import { readSqliteMemoryLimits } from '../../worker/memoryLimits.js';
 import { scanWorktreeReferenceFiles } from '../../worker/worktreeReferences.js';
 import { admitWorkerTransaction, startDbRequest, type LogEvent } from '../DbTransport.js';
 import * as inlineDbWorkerCode from '../inlineDbWorkerCode.js';
@@ -72,6 +73,7 @@ import { WorkerThreadTransport } from '../WorkerThreadTransport.js';
 const cachedAfterModuleImport = inlineDbWorkerCode.isInlineDbWorkerCodeCached();
 
 const EMBEDDED_FUNCTIONS: ReadonlyArray<[string, (...args: never[]) => unknown]> = [
+  ['readSqliteMemoryLimits', readSqliteMemoryLimits],
   ['pendingAcpRebuild', pendingAcpRebuild],
   ['applyManualAcpRebuild', applyManualAcpRebuild],
   ['updateOrcaIdentity', updateOrcaIdentity],
@@ -330,7 +332,7 @@ describe('inlineDbWorkerCode lazy loading', () => {
   });
 
   it('produces identical cached worker source with all embedded handlers and valid syntax', () => {
-    expect(EMBEDDED_FUNCTIONS).toHaveLength(42);
+    expect(EMBEDDED_FUNCTIONS).toHaveLength(43);
     expect(EMBEDDED_JSON_CONSTANTS).toHaveLength(10);
 
     const code = inlineDbWorkerCode.getInlineDbWorkerCode();
@@ -339,7 +341,7 @@ describe('inlineDbWorkerCode lazy loading', () => {
     expect(Object.is(code, cached)).toBe(true);
     expect(
       code.startsWith(
-        '\nconst __name = (fn, name) => Object.defineProperty(fn, "name", { configurable: true, value: name });\n',
+        `\nconst readSqliteMemoryLimits = ${readSqliteMemoryLimits.toString()};\nconst __name = (fn, name) => Object.defineProperty(fn, "name", { configurable: true, value: name });\n`,
       ),
     ).toBe(true);
     expect(code.endsWith("  }\n});\n")).toBe(true);
